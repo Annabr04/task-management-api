@@ -16,6 +16,7 @@ dependencies = [
     "uvicorn[standard]==0.54.0",
     "sqlalchemy==2.1.9",
     "pydantic==2.14.4",
+    "opentelemetry-api==1.45.3",
 ]
 
 [project.optional-dependencies]
