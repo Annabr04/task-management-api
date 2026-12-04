@@ -15,6 +15,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from sqlalchemy import func, select  # noqa: E402
+
 from app.database import Base, SessionLocal, engine, get_database_url  # noqa: E402
 from app.models import Task  # noqa: E402
 
@@ -68,7 +70,7 @@ def main(argv: list[str] | None = None) -> int:
 
     db = SessionLocal()
     try:
-        existing = db.query(Task).count()
+        existing = db.scalar(select(func.count()).select_from(Task)) or 0
         if existing and not args.reset:
             print(
                 f"Found {existing} existing task(s); leaving them unchanged. "

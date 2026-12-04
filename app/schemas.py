@@ -41,3 +41,11 @@ class TaskResponse(TaskBase):
         else:
             dt = dt.astimezone(timezone.utc)
         return dt.isoformat().replace("+00:00", "Z")
+
+
+class TaskListResponse(BaseModel):
+    items: list[TaskResponse]
+    total: int
+    limit: int
+    offset: int
+

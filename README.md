@@ -6,7 +6,7 @@
 
 Use the one-command local demo below and open the interactive docs at <http://127.0.0.1:8000/docs>.
 
-A clean, production-style REST API for managing tasks. Built with **FastAPI**, **SQLAlchemy**, and **SQLite**.
+A portfolio REST API for managing tasks, built with **FastAPI**, **SQLAlchemy**, and **SQLite**. There is **no authentication**; do not treat this as a production service.
 
 This project demonstrates core backend skills expected of a junior Python developer:
 - RESTful API design
@@ -25,9 +25,9 @@ This project demonstrates core backend skills expected of a junior Python develo
 | Endpoint | Method | Description |
 |----------|--------|-------------|
 | `/` | GET | API info |
-| `/health` | GET | Health check |
+| `/health` | GET | Health check (pings the database with `SELECT 1`) |
 | `/tasks` | POST | Create a task |
-| `/tasks` | GET | List tasks (supports filters + pagination) |
+| `/tasks` | GET | List tasks (filters + pagination; `{items, total, limit, offset}` envelope) |
 | `/tasks/{id}` | GET | Get a single task |
 | `/tasks/{id}` | PATCH | Partially update a task |
 | `/tasks/{id}` | DELETE | Delete a task |
@@ -35,6 +35,19 @@ This project demonstrates core backend skills expected of a junior Python develo
 **Task fields:** `title`, `description`, `priority` (`low` / `medium` / `high`), `completed`, timestamps.
 
 Titles are stripped of surrounding whitespace and cannot be blank. `created_at` and `updated_at` are UTC and serialized as ISO 8601 with a `Z` suffix. List results are ordered by `created_at` descending, then `id` descending so pagination stays stable when timestamps match.
+
+`GET /tasks` returns a total-count envelope, not a bare JSON array:
+
+```json
+{
+  "items": [ /* Task objects for this page */ ],
+  "total": 5,
+  "limit": 50,
+  "offset": 0
+}
+```
+
+`offset` is the `skip` query parameter. `total` is the number of rows matching the current filters, not the size of the current page. This is a breaking change from earlier versions that returned a raw array.
 
 ---
 
@@ -78,7 +91,7 @@ curl -X POST http://127.0.0.1:8000/tasks \
   -d '{"title": "Ship the resume", "priority": "high"}'
 ```
 
-**List open high-priority tasks**
+**List open high-priority tasks** (response is `{items, total, limit, offset}`)
 ```bash
 curl "http://127.0.0.1:8000/tasks?completed=false&priority=high"
 ```
