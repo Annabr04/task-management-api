@@ -10,6 +10,9 @@ from __future__ import annotations
 import argparse
 import sys
 from pathlib import Path
+from typing import TypedDict
+
+from sqlalchemy import func, select
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -18,7 +21,15 @@ if str(ROOT) not in sys.path:
 from app.database import Base, SessionLocal, engine, get_database_url  # noqa: E402
 from app.models import Task  # noqa: E402
 
-SYNTHETIC_TASKS = [
+
+class SyntheticTask(TypedDict):
+    title: str
+    description: str | None
+    priority: str
+    completed: bool
+
+
+SYNTHETIC_TASKS: list[SyntheticTask] = [
     {
         "title": "Write the API README",
         "description": "Document local setup and example requests.",
@@ -68,7 +79,7 @@ def main(argv: list[str] | None = None) -> int:
 
     db = SessionLocal()
     try:
-        existing = db.query(Task).count()
+        existing = db.scalar(select(func.count()).select_from(Task)) or 0
         if existing and not args.reset:
             print(
                 f"Found {existing} existing task(s); leaving them unchanged. "
