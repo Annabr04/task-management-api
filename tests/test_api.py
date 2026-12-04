@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from app import models
@@ -12,7 +12,6 @@ def assert_utc_iso(value: str) -> datetime:
     assert parsed.utcoffset() is not None
     assert parsed.utcoffset().total_seconds() == 0
     return parsed
-
 
 
 def tasks_page(response):
@@ -95,9 +94,7 @@ def test_get_task_not_found(client):
 def test_update_task(client):
     create = client.post("/tasks", json={"title": "Old title"})
     task_id = create.json()["id"]
-    response = client.patch(
-        f"/tasks/{task_id}", json={"title": "New title", "completed": True}
-    )
+    response = client.patch(f"/tasks/{task_id}", json={"title": "New title", "completed": True})
     assert response.status_code == 200
     data = response.json()
     assert data["title"] == "New title"
@@ -213,11 +210,9 @@ def test_pagination_bounds_rejected(client):
 
 
 def test_pagination_tie_break_on_equal_timestamps(client, db_session):
-    fixed = datetime(2026, 11, 22, 15, 0, 0, tzinfo=timezone.utc)
+    fixed = datetime(2026, 11, 22, 15, 0, 0, tzinfo=UTC)
     for i in range(5):
-        db_session.add(
-            models.Task(title=f"Same {i}", created_at=fixed, updated_at=fixed)
-        )
+        db_session.add(models.Task(title=f"Same {i}", created_at=fixed, updated_at=fixed))
     db_session.commit()
 
     page = client.get("/tasks?skip=1&limit=2")
@@ -248,14 +243,10 @@ def test_create_validation_errors(client):
     ok_len = client.post("/tasks", json={"title": "A" * 200})
     assert ok_len.status_code == 201
 
-    too_long_desc = client.post(
-        "/tasks", json={"title": "ok", "description": "D" * 1001}
-    )
+    too_long_desc = client.post("/tasks", json={"title": "ok", "description": "D" * 1001})
     assert too_long_desc.status_code == 422
 
-    invalid_priority = client.post(
-        "/tasks", json={"title": "ok", "priority": "urgent"}
-    )
+    invalid_priority = client.post("/tasks", json={"title": "ok", "priority": "urgent"})
     assert invalid_priority.status_code == 422
 
 
@@ -306,9 +297,7 @@ def test_timestamps_are_utc_with_explicit_offset(client):
 
 def test_updated_at_changes_on_patch(client):
     created = client.post("/tasks", json={"title": "orig"}).json()
-    updated = client.patch(
-        f"/tasks/{created['id']}", json={"title": "new"}
-    ).json()
+    updated = client.patch(f"/tasks/{created['id']}", json={"title": "new"}).json()
     assert updated["created_at"] == created["created_at"]
     assert updated["updated_at"] != created["updated_at"]
     assert_utc_iso(updated["updated_at"])

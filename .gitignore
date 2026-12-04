@@ -8,3 +8,6 @@ venv/
 .env.*
 *.db
 .DS_Store
+.mypy_cache/
+.ruff_cache/
+*.egg-info/

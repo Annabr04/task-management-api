@@ -61,8 +61,9 @@ cd task-management-api
 python -m venv venv
 source venv/bin/activate   # Windows: venv\Scripts\activate
 
-# 3. Install dependencies
-pip install -r requirements.txt
+# 3. Install dependencies (editable install + test/lint tools)
+pip install -e ".[dev]"
+# alternatively: pip install -r requirements.txt
 
 # 4. Run the server
 uvicorn app.main:app --reload
@@ -105,13 +106,16 @@ curl -X PATCH http://127.0.0.1:8000/tasks/1 \
 
 ---
 
-## Running Tests
+## Running Tests and Linters
 
 ```bash
 pytest -v
+ruff check .
+ruff format --check .
+mypy
 ```
 
-The suite uses a temporary SQLite database. It does not read or write `./tasks.db`.
+`ruff` and `mypy` settings live in `pyproject.toml`. mypy is configured strictly for `app/` and `scripts/`. The pytest suite uses a temporary SQLite database. It does not read or write `./tasks.db`.
 
 ---
 
@@ -135,8 +139,8 @@ task-management-api/
 │       └── tests.yml    # CI
 ├── .gitignore
 ├── LICENSE
-├── pytest.ini
-├── requirements.txt
+├── pyproject.toml      # package metadata, ruff, mypy, pytest
+├── requirements.txt    # pinned deps (same as pyproject)
 └── README.md
 ```
 

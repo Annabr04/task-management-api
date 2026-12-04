@@ -1,18 +1,21 @@
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Optional
+from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Query, status
 from fastapi.responses import JSONResponse
-from sqlalchemy import func, select, text
+from sqlalchemy import ColumnElement, func, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from . import database, models, schemas
 from .database import Base, get_db
 
+SessionDep = Annotated[Session, Depends(get_db)]
+
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     # Use the current engine so tests can rebind it before startup.
     Base.metadata.create_all(bind=database.engine)
     yield
@@ -37,7 +40,7 @@ def _get_task_or_404(db: Session, task_id: int) -> models.Task:
 
 
 @app.get("/", tags=["Health"])
-def root():
+def root() -> dict[str, str]:
     return {
         "message": "Task Management API is running",
         "docs": "/docs",
@@ -46,7 +49,7 @@ def root():
 
 
 @app.get("/health", tags=["Health"])
-def health_check(db: Session = Depends(get_db)):
+def health_check(db: SessionDep) -> JSONResponse:
     """Liveness plus a database ping (`SELECT 1`)."""
     try:
         db.execute(text("SELECT 1"))
@@ -55,7 +58,10 @@ def health_check(db: Session = Depends(get_db)):
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             content={"status": "unhealthy", "database": "unreachable"},
         )
-    return {"status": "healthy", "database": "ok"}
+    return JSONResponse(
+        status_code=status.HTTP_200_OK,
+        content={"status": "healthy", "database": "ok"},
+    )
 
 
 @app.post(
@@ -64,7 +70,7 @@ def health_check(db: Session = Depends(get_db)):
     status_code=status.HTTP_201_CREATED,
     tags=["Tasks"],
 )
-def create_task(task: schemas.TaskCreate, db: Session = Depends(get_db)):
+def create_task(task: schemas.TaskCreate, db: SessionDep) -> models.Task:
     """Create a new task."""
     db_task = models.Task(**task.model_dump())
     db.add(db_task)
@@ -75,19 +81,19 @@ def create_task(task: schemas.TaskCreate, db: Session = Depends(get_db)):
 
 @app.get("/tasks", response_model=schemas.TaskListResponse, tags=["Tasks"])
 def list_tasks(
-    completed: Optional[bool] = Query(None, description="Filter by completion status"),
-    priority: Optional[str] = Query(None, description="Filter by priority (low/medium/high)"),
+    db: SessionDep,
+    completed: bool | None = Query(None, description="Filter by completion status"),
+    priority: str | None = Query(None, description="Filter by priority (low/medium/high)"),
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=100),
-    db: Session = Depends(get_db),
-):
+) -> schemas.TaskListResponse:
     """List tasks with optional filters and pagination.
 
     Returns a total-count envelope. `offset` in the response is the `skip`
     query parameter. `total` is the number of rows matching the current
     filters, not the size of the current page.
     """
-    filters = []
+    filters: list[ColumnElement[bool]] = []
     if completed is not None:
         filters.append(models.Task.completed == completed)
     if priority is not None:
@@ -110,15 +116,13 @@ def list_tasks(
 
 
 @app.get("/tasks/{task_id}", response_model=schemas.TaskResponse, tags=["Tasks"])
-def get_task(task_id: int, db: Session = Depends(get_db)):
+def get_task(task_id: int, db: SessionDep) -> models.Task:
     """Get a single task by ID."""
     return _get_task_or_404(db, task_id)
 
 
 @app.patch("/tasks/{task_id}", response_model=schemas.TaskResponse, tags=["Tasks"])
-def update_task(
-    task_id: int, task_update: schemas.TaskUpdate, db: Session = Depends(get_db)
-):
+def update_task(task_id: int, task_update: schemas.TaskUpdate, db: SessionDep) -> models.Task:
     """Partially update a task."""
     task = _get_task_or_404(db, task_id)
 
@@ -132,7 +136,7 @@ def update_task(
 
 
 @app.delete("/tasks/{task_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["Tasks"])
-def delete_task(task_id: int, db: Session = Depends(get_db)):
+def delete_task(task_id: int, db: SessionDep) -> None:
     """Delete a task."""
     task = _get_task_or_404(db, task_id)
     db.delete(task)

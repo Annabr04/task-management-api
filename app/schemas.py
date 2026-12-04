@@ -1,5 +1,5 @@
-from datetime import datetime, timezone
-from typing import Annotated, Literal, Optional
+from datetime import UTC, datetime
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_serializer
 
@@ -11,7 +11,7 @@ Title = Annotated[
 
 class TaskBase(BaseModel):
     title: Title
-    description: Optional[str] = Field(None, max_length=1000)
+    description: str | None = Field(None, max_length=1000)
     priority: Literal["low", "medium", "high"] = "medium"
 
 
@@ -20,10 +20,10 @@ class TaskCreate(TaskBase):
 
 
 class TaskUpdate(BaseModel):
-    title: Optional[Title] = None
-    description: Optional[str] = Field(None, max_length=1000)
-    completed: Optional[bool] = None
-    priority: Optional[Literal["low", "medium", "high"]] = None
+    title: Title | None = None
+    description: str | None = Field(None, max_length=1000)
+    completed: bool | None = None
+    priority: Literal["low", "medium", "high"] | None = None
 
 
 class TaskResponse(TaskBase):
@@ -36,10 +36,7 @@ class TaskResponse(TaskBase):
 
     @field_serializer("created_at", "updated_at")
     def serialize_utc(self, dt: datetime) -> str:
-        if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=timezone.utc)
-        else:
-            dt = dt.astimezone(timezone.utc)
+        dt = dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt.astimezone(UTC)
         return dt.isoformat().replace("+00:00", "Z")
 
 
@@ -48,4 +45,3 @@ class TaskListResponse(BaseModel):
     total: int
     limit: int
     offset: int
-
